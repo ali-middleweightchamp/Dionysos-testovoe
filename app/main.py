@@ -2,7 +2,7 @@ import sqlite3
 from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, HTTPException
 from app.db import get_db, init_db
-from app.schemas import ProductCreate
+from app.schemas import ProductCreate, QtyChange
 
 
 @asynccontextmanager
@@ -11,6 +11,7 @@ async def lifespan(app: FastAPI):
     yield
 
 app = FastAPI(lifespan=lifespan)
+
 
 @app.post("/products", status_code=201)
 def create_product(product: ProductCreate, db: sqlite3.Connection = Depends(get_db)):
@@ -33,3 +34,48 @@ def show_products(db: sqlite3.Connection = Depends(get_db)):
     rows = result.fetchall() #забрать все найденные строки сразу в виде списка [row1, row2, ...]
     return [dict(row) for row in rows]
 
+
+
+@app.post("/products/{sku}/receive")
+def receive(sku: str, body: QtyChange, db: sqlite3.Connection = Depends(get_db)):
+    with db:
+        cursor = db.execute(
+            """
+            UPDATE products
+            SET qty = qty + ?
+            WHERE sku = ?
+            """,
+            (body.qty, sku)
+        )
+
+        # Если запрос не затронул ни одной строки, такого товара нет
+        if cursor.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Товар с таким SKU не найден")
+
+        row = db.execute(
+            "SELECT sku, name, qty FROM products WHERE sku = ?", (sku,)
+        ).fetchone()
+    return dict(row)
+
+
+@app.post("/products/{sku}/ship")
+def ship(sku: str, body: QtyChange, db: sqlite3.Connection = Depends(get_db)):
+    with db:
+        cursor = db.execute(
+            """
+            UPDATE products
+            SET qty = qty - ?
+            WHERE sku = ? AND qty >= ?
+            """,
+            (body.qty, sku, body.qty)
+        )
+        row = db.execute("SELECT sku, name, qty FROM products WHERE sku = ?", (sku,)).fetchone()
+
+        # Если запрос не затронул ни одной строки — такого товара в базе нет
+        if cursor.rowcount == 0:
+            if row is None:
+                raise HTTPException(status_code=404, detail="Товар с таким SKU не найден")
+            if row: #Если товар есть но списание больше кол-ва
+                raise HTTPException(status_code=409, detail=f"Недостаточно товара: остаток {row['qty']}")
+            
+    return dict(row)
