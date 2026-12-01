@@ -52,6 +52,11 @@ def receive(sku: str, body: QtyChange, db: sqlite3.Connection = Depends(get_db))
         if cursor.rowcount == 0:
             raise HTTPException(status_code=404, detail="Товар с таким SKU не найден")
 
+        db.execute(
+            "INSERT INTO movements (sku, type, qty) VALUES (?, ?, ?)",
+            (sku, "receive", body.qty),
+        )
+
         row = db.execute(
             "SELECT sku, name, qty FROM products WHERE sku = ?", (sku,)
         ).fetchone()
@@ -77,5 +82,22 @@ def ship(sku: str, body: QtyChange, db: sqlite3.Connection = Depends(get_db)):
                 raise HTTPException(status_code=404, detail="Товар с таким SKU не найден")
             if row: #Если товар есть но списание больше кол-ва
                 raise HTTPException(status_code=409, detail=f"Недостаточно товара: остаток {row['qty']}")
+
+        db.execute(
+            "INSERT INTO movements (sku, type, qty) VALUES (?, ?, ?)",
+            (sku, "ship", body.qty),
+        )    
             
     return dict(row)
+
+
+@app.get("/products/{sku}/history")
+def history(sku: str, db: sqlite3.Connection = Depends(get_db)):
+    product_exists = db.execute("SELECT sku FROM products WHERE sku = ?", (sku,)).fetchone()
+    if product_exists is None:
+        raise HTTPException(status_code=404, detail="Товар не найден")
+
+    movement = db.execute(
+        "SELECT id, type, qty, created_at FROM movements WHERE sku = ? ORDER BY id DESC", (sku,)
+        ).fetchall()
+    return [dict(row) for row in movement]
