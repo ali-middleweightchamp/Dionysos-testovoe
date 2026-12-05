@@ -6,12 +6,14 @@ HTTP API для учёта товаров: создать товар, приня
 
 **Стек:** Python, FastAPI, SQLite (модуль `sqlite3`, без ORM), pytest.
 
+Презентация проекта: папка `presentation/` (PDF).
+
 ## Запуск
 
 Нужен Python 3.10 или новее.
 
 ```bash
-python -m venv venv
+python3 -m venv venv
 source venv/bin/activate        # Windows (PowerShell): venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 uvicorn app.main:app --reload
@@ -90,13 +92,8 @@ app/main.py       маршруты
 app/db.py         подключение к базе и схема таблиц
 app/schemas.py    проверка входных данных
 tests/test_api.py тесты: приёмка, списание, попытка уйти в минус
+presentation/    презентация проекта (PDF)
 ```
-
-## Что сделано
-
-- Все 4 обязательных метода, хранение в SQLite, проверка входных данных, коды 404 / 409 / 422.
-- Автотесты: приёмка, списание, попытка списать больше остатка (остаток и история не меняются).
-- Бонус: история движений `GET /products/{sku}/history`.
 
 ## Статус
 
